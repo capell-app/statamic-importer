@@ -1,0 +1,150 @@
+{
+    "manifest-version": 3,
+    "name": "capell-app/statamic-importer",
+    "slug": "statamic-importer",
+    "displayName": "Statamic Importer",
+    "kind": "package",
+    "capellApiVersion": "^1.0",
+    "version": "1.x-dev",
+    "description": "Brings the entries of a Statamic site onto a site built with Capell, each one becoming an ordinary page, after a dry run that writes nothing.",
+    "product": {
+        "group": "Capell Operations",
+        "tier": "free",
+        "bundle": "operations"
+    },
+    "namespace": "Capell\\StatamicImporter",
+    "surfaces": ["console"],
+    "dependencies": {
+        "requires": [
+            "capell-app/admin",
+            "capell-app/core",
+            "capell-app/migration-assistant"
+        ],
+        "supports": [],
+        "conflicts": []
+    },
+    "providers": {
+        "metadata": [],
+        "install": [],
+        "runtime": [
+            "Capell\\StatamicImporter\\Providers\\StatamicImporterServiceProvider"
+        ],
+        "admin": [],
+        "frontend": []
+    },
+    "contributes": [
+        {
+            "type": "console-command",
+            "class": "Capell\\StatamicImporter\\Manifest\\StatamicImporterConsoleCommandContribution",
+            "commands": ["statamic-importer:import"],
+            "commandClasses": [
+                "Capell\\StatamicImporter\\Console\\Commands\\ImportStatamicSiteCommand"
+            ]
+        }
+    ],
+    "contributionTraceability": {
+        "deferredContributions": []
+    },
+    "database": {
+        "migrations": false,
+        "settings": false,
+        "requiredTables": []
+    },
+    "commands": {
+        "install": null,
+        "setup": null,
+        "demo": null,
+        "doctor": null,
+        "import": "statamic-importer:import"
+    },
+    "actions": {},
+    "settings": [],
+    "permissions": [],
+    "capabilities": [],
+    "security": {
+        "riskTier": "low",
+        "publicSurface": {
+            "routeNames": [],
+            "auth": "none",
+            "csrfExemptRoutes": [],
+            "signedRoutes": [],
+            "tokenizedRoutes": [],
+            "webhookRoutes": [],
+            "throttledRoutes": []
+        },
+        "sensitiveData": {
+            "encryptedFields": [],
+            "hashedTokenFields": [],
+            "redactedOutputClasses": [],
+            "plaintextJustifications": []
+        },
+        "publicOutput": {
+            "cacheSafe": true,
+            "forbidAuthoringSurface": true,
+            "forbidSecrets": true,
+            "forbidPublicBladeQueries": true
+        },
+        "externalHttpClients": {
+            "requiresTimeouts": false,
+            "requiresSecretRedaction": false,
+            "clients": []
+        },
+        "adminSurface": {
+            "authorization": "none",
+            "permissions": []
+        }
+    },
+    "performance": {
+        "frontendRenderBudgetMs": 0,
+        "adminQueryBudget": 40,
+        "cacheTags": [],
+        "cacheSafety": {
+            "cacheable": false,
+            "variesBy": [],
+            "sensitiveOutput": false,
+            "invalidationSources": [],
+            "queueInvalidation": false
+        }
+    },
+    "healthChecks": [
+        {
+            "key": "statamic-importer.package-health",
+            "label": "Statamic Importer command is registered and its safety limits are valid.",
+            "class": "Capell\\StatamicImporter\\Health\\StatamicImporterHealthCheck",
+            "severity": "important",
+            "surface": "console"
+        }
+    ],
+    "commercial": {
+        "proposedLicense": "free",
+        "requestedCertification": "first-party",
+        "supportPolicy": "standard",
+        "privateDocsRequested": false
+    },
+    "marketplace": {
+        "summary": "Move the entries of a Statamic site onto your new site, after a dry run that counts everything and lists what will not come across.",
+        "description": "Point the importer at a copy of a Statamic site and it reads the content folder, including collection entries, their translations, structure, taxonomies, navigation, blueprints and assets. A first pass changes nothing. It reports what would be created, updated or skipped, which fields and templates have no home in Capell, and the risks to check. Running it again only changes entries that changed. Antlers templates are never run, and each one is listed so a developer can rebuild it. The work is done from the command line, so plan on a developer or agency running it.",
+        "problem": "Moving a Statamic site by hand means copying every entry, translation and page address one at a time.",
+        "outcome": "Entries arrive as ordinary pages with their translations and addresses, and a report names everything left to rebuild.",
+        "faq": [
+            {
+                "question": "Does it copy my Statamic images, menus and users?",
+                "answer": "No. Asset files, navigation menus and taxonomy terms are counted but not copied, and users stay behind. Collection entries arrive as ordinary pages with their translations and address."
+            },
+            {
+                "question": "Are my Antlers templates converted?",
+                "answer": "No. Antlers templates are never run or converted. They are listed by name so you know what is left to rebuild."
+            },
+            {
+                "question": "Can I check what will happen before anything is written?",
+                "answer": "Yes. A dry run writes nothing, counts entries, sites, taxonomies, navigation, assets and templates, and lists every field and template with no home in Capell."
+            },
+            {
+                "question": "Can I run the import twice?",
+                "answer": "Yes. Each entry is remembered by its Statamic ID, so a second run skips entries that have not changed and updates those that have. Any page someone has since edited in Capell is left alone."
+            }
+        ],
+        "screenshots": [],
+        "categories": ["console", "operations"]
+    }
+}

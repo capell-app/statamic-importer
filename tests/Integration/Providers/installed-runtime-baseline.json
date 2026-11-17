@@ -1,0 +1,80 @@
+{
+    "version": 4,
+    "package": "statamic-importer",
+    "scenarios": {
+        "default": {
+            "source": {
+                "ref": "origin/main",
+                "commit": "921ee83df31e42dd3f764dd9a2cb6279a3be0691",
+                "providers": {
+                    "Providers/StatamicImporterServiceProvider.php": "84f9035b0ac784fd0d4546743ea364bfa0a2aa1d8be02cd0c1a67fc54f4962e2"
+                },
+                "configure": null
+            },
+            "disabledContributions": [],
+            "surfaces": {
+                "commands": {
+                    "statamic-importer:import": "Capell\\StatamicImporter\\Console\\Commands\\ImportStatamicSiteCommand"
+                },
+                "config-defaults": {
+                    "statamic-importer.php": {
+                        "limits.max_depth": 12,
+                        "limits.max_entries": 20000,
+                        "limits.max_file_bytes": 2097152,
+                        "limits.max_files": 50000,
+                        "limits.max_total_bytes": 536870912
+                    }
+                },
+                "config-keys": [
+                    "statamic-importer",
+                    "statamic-importer.limits",
+                    "statamic-importer.limits.max_depth",
+                    "statamic-importer.limits.max_entries",
+                    "statamic-importer.limits.max_file_bytes",
+                    "statamic-importer.limits.max_files",
+                    "statamic-importer.limits.max_total_bytes"
+                ],
+                "config-values": {
+                    "app.providers": [
+                        "Capell\\StatamicImporter\\Providers\\StatamicImporterServiceProvider"
+                    ]
+                },
+                "manifest-health": [
+                    [
+                        "statamic-importer.package-health",
+                        "Capell\\StatamicImporter\\Health\\StatamicImporterHealthCheck"
+                    ]
+                ]
+            },
+            "uninstalledSurfaces": {
+                "commands": {
+                    "statamic-importer:import": "Capell\\StatamicImporter\\Console\\Commands\\ImportStatamicSiteCommand"
+                },
+                "config-defaults": {
+                    "statamic-importer.php": {
+                        "limits.max_depth": 12,
+                        "limits.max_entries": 20000,
+                        "limits.max_file_bytes": 2097152,
+                        "limits.max_files": 50000,
+                        "limits.max_total_bytes": 536870912
+                    }
+                },
+                "config-keys": [
+                    "statamic-importer",
+                    "statamic-importer.limits",
+                    "statamic-importer.limits.max_depth",
+                    "statamic-importer.limits.max_entries",
+                    "statamic-importer.limits.max_file_bytes",
+                    "statamic-importer.limits.max_files",
+                    "statamic-importer.limits.max_total_bytes"
+                ],
+                "config-values": {
+                    "app.providers": [
+                        "Capell\\StatamicImporter\\Providers\\StatamicImporterServiceProvider"
+                    ]
+                }
+            },
+            "removableUninstalledSurfaces": []
+        }
+    }
+}

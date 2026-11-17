@@ -1,0 +1,9 @@
+title: Pages
+route: '{parent_uri}/{slug}'
+sites:
+  - default
+  - fr
+propagate: false
+structure:
+  root: true
+  max_depth: 3

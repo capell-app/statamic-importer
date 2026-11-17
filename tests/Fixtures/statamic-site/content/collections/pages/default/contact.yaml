@@ -1,0 +1,8 @@
+id: 3c2d1e0f-contact
+blueprint: page
+title: Contact
+published: false
+content: |
+  Email hello@example.com and we reply within two days.
+
+  [Our process](javascript:alert(1)) and [our work](https://example.com/work).

@@ -1,0 +1,8 @@
+default:
+  name: Northwind Studio
+  url: /
+  locale: en_GB
+fr:
+  name: Northwind Studio (Français)
+  url: /fr/
+  locale: fr_FR

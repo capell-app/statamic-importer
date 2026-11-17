@@ -1,0 +1,5 @@
+title: SEO
+fields:
+  - handle: meta_description
+    field:
+      type: textarea

@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\Site;
+use Capell\Core\Models\Translation;
+use Capell\MigrationAssistant\Data\ExternalPageImportTargetData;
+use Capell\MigrationAssistant\Enums\ImportSessionStatus;
+use Capell\MigrationAssistant\Exceptions\ImportRefusedException;
+use Capell\MigrationAssistant\Models\ImportRollbackReport;
+use Capell\MigrationAssistant\Models\ImportSession;
+use Capell\StatamicImporter\Actions\ExecuteStatamicImportAction;
+use Capell\StatamicImporter\Support\StatamicSourceIdentity;
+use Capell\StatamicImporter\Tests\Support\StatamicFixture;
+use Capell\Tests\Fixtures\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Notification;
+use Spatie\Permission\Models\Role;
+
+beforeEach(function (): void {
+    Notification::fake();
+    Role::findOrCreate('super_admin', 'web');
+    $this->admin = User::factory()->create()->assignRole('super_admin');
+    $this->site = Site::factory()->create();
+    $this->layout = Layout::factory()->create();
+    $this->blueprint = Blueprint::factory()->page()->create();
+    $this->french = Language::factory()->create(['code' => 'fr', 'locale' => 'fr_FR', 'name' => 'Français']);
+    Translation::factory()->create([
+        'translatable_type' => $this->site->getMorphClass(),
+        'translatable_id' => $this->site->getKey(),
+        'language_id' => $this->french->getKey(),
+        'title' => 'Northwind (FR)',
+    ]);
+    $this->target = new ExternalPageImportTargetData(
+        siteId: (int) $this->site->getKey(),
+        layoutId: (int) $this->layout->getKey(),
+        blueprintId: (int) $this->blueprint->getKey(),
+        languageId: (int) $this->site->language_id,
+    );
+});
+
+function importedStatamicPage(string $entryId, string $source = 'northwind'): Page
+{
+    return Page::query()->withoutGlobalScopes()
+        ->where('meta->statamic->entry_id', $entryId)
+        ->where('meta->imported->source_identity', 'like', 'statamic:' . $source . ':%')
+        ->firstOrFail();
+}
+
+it('imports entries as pages with translations, addresses, source hierarchy and a rollback report', function (): void {
+    $result = ExecuteStatamicImportAction::run(StatamicFixture::path(), StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+
+    expect($result->session->status)->toBe(ImportSessionStatus::Completed)
+        ->and(data_get($result->summary, 'entities.pages'))->toBe(['created' => 7, 'updated' => 0, 'skipped' => 0, 'conflict' => 0])
+        ->and(data_get($result->summary, 'entities.translations'))->toBe(['created' => 9, 'updated' => 0, 'skipped' => 0, 'conflict' => 0]);
+
+    $about = importedStatamicPage('7f1a2b3c-about');
+    $team = importedStatamicPage('9d4e5f6a-team');
+    $french = $about->translations()->where('language_id', $this->french->getKey())->firstOrFail();
+
+    expect(data_get($team->meta, 'statamic.parent_entry_id'))->toBe('7f1a2b3c-about')
+        ->and($french->title)->toBe('À propos')
+        ->and($about->translations()->where('language_id', $this->site->language_id)->firstOrFail()->content)->not->toContain('<script')
+        ->and(PageUrl::query()->where('pageable_id', $team->getKey())->value('url'))->toBe('/about/team')
+        ->and(PageUrl::query()->where('pageable_id', $about->getKey())->where('language_id', $this->french->getKey())->value('url'))->toBe('/a-propos')
+        ->and(importedStatamicPage('3c2d1e0f-contact')->isDraftSentinel())->toBeTrue()
+        ->and(data_get(importedStatamicPage('a1b2c3d4-hello')->meta, 'statamic.taxonomies'))->toBe(['tags' => ['laravel', 'cms']])
+        ->and(ImportRollbackReport::query()->where('import_session_id', $result->session->getKey())->exists())->toBeTrue();
+});
+
+it('skips unchanged entries, updates changed ones and leaves pages edited in Capell alone on a rerun', function (): void {
+    $site = StatamicFixture::copy();
+    ExecuteStatamicImportAction::run($site, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+
+    $rerun = ExecuteStatamicImportAction::run($site, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+
+    expect(data_get($rerun->summary, 'entities.pages'))->toBe(['created' => 0, 'updated' => 0, 'skipped' => 7, 'conflict' => 0])
+        ->and(data_get($rerun->summary, 'entities.translations'))->toBe(['created' => 0, 'updated' => 0, 'skipped' => 9, 'conflict' => 0])
+        ->and(Page::query()->withoutGlobalScopes()->count())->toBe(7);
+
+    $team = $site . '/content/collections/pages/default/team.md';
+    file_put_contents($team, str_replace('title: Meet the team', 'title: Our team', (string) file_get_contents($team)));
+    importedStatamicPage('a1b2c3d4-hello')->forceFill(['name' => 'Renamed in Capell'])->save();
+
+    $changed = ExecuteStatamicImportAction::run($site, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+
+    expect(data_get($changed->summary, 'entities.pages'))->toMatchArray(['updated' => 1, 'conflict' => 1])
+        ->and(importedStatamicPage('9d4e5f6a-team')->name)->toBe('Our team')
+        ->and(importedStatamicPage('a1b2c3d4-hello')->name)->toBe('Renamed in Capell');
+});
+
+it('refuses an actor who cannot use the target site', function (): void {
+    $outsider = User::factory()->create();
+
+    expect(fn () => ExecuteStatamicImportAction::run(StatamicFixture::path(), StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $outsider))
+        ->toThrow(AuthorizationException::class)
+        ->and(Page::query()->withoutGlobalScopes()->count())->toBe(0)
+        ->and(ImportSession::query()->count())->toBe(0);
+});
+
+it('imports the page without an address when another page already holds it', function (): void {
+    $existing = Page::factory()->create(['site_id' => $this->site->getKey()]);
+    PageUrl::query()->create([
+        'url' => '/contact',
+        'site_id' => $this->site->getKey(),
+        'language_id' => $this->site->language_id,
+        'pageable_type' => $existing->getMorphClass(),
+        'pageable_id' => $existing->getKey(),
+        'status' => true,
+    ]);
+
+    $result = ExecuteStatamicImportAction::run(StatamicFixture::path(), StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+
+    expect(implode("\n", array_filter((array) data_get($result->summary, 'warnings'), is_string(...))))->toContain('/contact')
+        ->and(PageUrl::query()->where('pageable_id', importedStatamicPage('3c2d1e0f-contact')->getKey())->exists())->toBeFalse();
+});
+
+it('writes nothing on a dry run and imports through the command with --execute', function (): void {
+    expect(Artisan::call('statamic-importer:import', ['path' => StatamicFixture::path()]))->toBe(0)
+        ->and(Artisan::output())->toContain('Dry run')
+        ->and(Page::query()->withoutGlobalScopes()->count())->toBe(0)
+        ->and(ImportSession::query()->count())->toBe(0);
+
+    expect(Artisan::call('statamic-importer:import', [
+        'path' => StatamicFixture::path(),
+        '--execute' => true,
+        '--source' => 'northwind',
+        '--site' => (string) $this->site->getKey(),
+        '--layout' => (string) $this->layout->getKey(),
+        '--blueprint' => (string) $this->blueprint->getKey(),
+        '--language' => (string) $this->site->language_id,
+        '--actor-id' => (string) $this->admin->getKey(),
+        '--json' => true,
+    ]))->toBe(0);
+
+    $output = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+
+    expect(data_get($output, 'entities.pages.created'))->toBe(7)
+        ->and(Page::query()->withoutGlobalScopes()->count())->toBe(7);
+});
+
+it('requires the target options and an import user with --execute', function (): void {
+    expect(Artisan::call('statamic-importer:import', ['path' => StatamicFixture::path(), '--execute' => true]))->toBe(1)
+        ->and(Artisan::output())->toContain('--site');
+});
+
+it('keeps two Statamic sources that reuse entry ids apart', function (): void {
+    ExecuteStatamicImportAction::run(StatamicFixture::path(), StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+    $other = StatamicFixture::copy();
+    $home = $other . '/content/collections/pages/default/home.md';
+    file_put_contents($home, str_replace('title: Home', 'title: Other studio home', (string) file_get_contents($home)));
+
+    $second = ExecuteStatamicImportAction::run($other, StatamicSourceIdentity::fromHandle('other-studio'), $this->target, [], $this->admin);
+
+    expect(data_get($second->summary, 'entities.pages'))->toMatchArray(['created' => 7, 'updated' => 0])
+        ->and(importedStatamicPage('5b8c9d2e-home')->name)->toBe('Home')
+        ->and(importedStatamicPage('5b8c9d2e-home', 'other-studio')->name)->toBe('Other studio home')
+        ->and(Page::query()->withoutGlobalScopes()->count())->toBe(14);
+});
+
+it('skips a Statamic site whose locale matches a language another site already uses', function (): void {
+    $site = StatamicFixture::copy();
+    file_put_contents($site . '/resources/sites.yaml', "default:\n  name: UK\n  locale: en_GB\nus:\n  name: US\n  locale: en_US\n");
+    mkdir($site . '/content/collections/pages/us');
+    file_put_contents($site . '/content/collections/pages/us/home.md', "---\nid: us-home\norigin: 5b8c9d2e-home\ntitle: Home (US)\n---\nHello.\n");
+    Language::query()->whereKey($this->site->language_id)->update(['code' => 'en']);
+
+    $result = ExecuteStatamicImportAction::run($site, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+
+    expect($result->session->status)->toBe(ImportSessionStatus::Completed)
+        ->and(implode("\n", array_filter((array) data_get($result->summary, 'warnings'), is_string(...))))->toContain('"us"')
+        ->and(importedStatamicPage('5b8c9d2e-home')->translations()->count())->toBe(1);
+});
+
+it('refuses two Statamic sites mapped explicitly to one language', function (): void {
+    expect(fn () => ExecuteStatamicImportAction::run(StatamicFixture::path(), StatamicSourceIdentity::fromHandle('northwind'), $this->target, ['fr' => (int) $this->site->language_id], $this->admin))
+        ->toThrow(ImportRefusedException::class, 'same Capell language')
+        ->and(Page::query()->withoutGlobalScopes()->count())->toBe(0);
+});
+
+it('requires a source name with --execute and an authorised actor for a dry run against a site', function (): void {
+    expect(Artisan::call('statamic-importer:import', [
+        'path' => StatamicFixture::path(),
+        '--execute' => true,
+        '--site' => (string) $this->site->getKey(),
+        '--layout' => (string) $this->layout->getKey(),
+        '--blueprint' => (string) $this->blueprint->getKey(),
+        '--language' => (string) $this->site->language_id,
+        '--actor-id' => (string) $this->admin->getKey(),
+    ]))->toBe(1)
+        ->and(Artisan::output())->toContain('--source');
+
+    $outsider = User::factory()->create();
+
+    expect(Artisan::call('statamic-importer:import', [
+        'path' => StatamicFixture::path(),
+        '--site' => (string) $this->site->getKey(),
+        '--source' => 'northwind',
+        '--actor-id' => (string) $outsider->getKey(),
+    ]))->toBe(1);
+});

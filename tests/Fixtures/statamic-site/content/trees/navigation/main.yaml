@@ -1,0 +1,9 @@
+tree:
+  - id: nav-1
+    entry: 7f1a2b3c-about
+    children:
+      - id: nav-2
+        entry: 9d4e5f6a-team
+  - id: nav-3
+    title: Shop
+    url: 'https://shop.example.com'

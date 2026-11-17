@@ -1,0 +1,15 @@
+{
+    "whyItMatters": {
+        "developers": {
+            "text": "Reading, reporting and importing are separate Actions: a confined, read-only source reader, a dry-run report with no entry content, and an executor that writes through Migration Assistant's source-key importer and rollback report.",
+            "evidence": [
+                "src/Support/StatamicSourceDirectory.php",
+                "src/Actions/ReadStatamicSiteAction.php",
+                "src/Actions/BuildStatamicImportReportAction.php",
+                "src/Actions/ExecuteStatamicImportAction.php",
+                "tests/Unit/SourceSafetyTest.php",
+                "tests/Unit/ExecuteStatamicImportTest.php"
+            ]
+        }
+    }
+}

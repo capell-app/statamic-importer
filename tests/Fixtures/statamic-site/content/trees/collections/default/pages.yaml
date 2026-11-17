@@ -1,0 +1,6 @@
+tree:
+  - entry: 5b8c9d2e-home
+  - entry: 7f1a2b3c-about
+    children:
+      - entry: 9d4e5f6a-team
+  - entry: 3c2d1e0f-contact

@@ -1,0 +1,48 @@
+[
+    {
+        "claim": "Reads a Statamic site's content folder from a copy on disk and runs from the command line",
+        "evidence": [
+            "src/Actions/ReadStatamicSiteAction.php",
+            "src/Support/StatamicSourceDirectory.php",
+            "src/Console/Commands/ImportStatamicSiteCommand.php"
+        ]
+    },
+    {
+        "claim": "Entries become ordinary pages with translations and addresses",
+        "evidence": [
+            "src/Actions/ExecuteStatamicImportAction.php",
+            "tests/Unit/ExecuteStatamicImportTest.php"
+        ]
+    },
+    {
+        "claim": "The dry run writes nothing and lists fields and templates with no home in Capell",
+        "evidence": [
+            "src/Actions/BuildStatamicImportReportAction.php",
+            "tests/Unit/ReadStatamicSiteTest.php",
+            "tests/Unit/ExecuteStatamicImportTest.php"
+        ]
+    },
+    {
+        "claim": "The old entries sit in the admin as pages, ready for layouts, with the fields and templates the dry run listed still to rebuild.",
+        "evidence": [
+            "src/Actions/BuildStatamicImportReportAction.php",
+            "src/Console/Commands/ImportStatamicSiteCommand.php",
+            "src/Actions/ExecuteStatamicImportAction.php"
+        ]
+    },
+    {
+        "claim": "Reruns skip unchanged entries, update changed ones and leave pages edited in Capell alone, with a rollback report",
+        "evidence": [
+            "src/Actions/ExecuteStatamicImportAction.php",
+            "tests/Unit/ExecuteStatamicImportTest.php"
+        ]
+    },
+    {
+        "claim": "Antlers templates are never run; assets, navigation and terms are counted; users stay behind; unpublished entries become drafts",
+        "evidence": [
+            "src/Actions/ReadStatamicSiteAction.php",
+            "src/Support/StatamicContentRenderer.php",
+            "tests/Unit/ReadStatamicSiteTest.php"
+        ]
+    }
+]

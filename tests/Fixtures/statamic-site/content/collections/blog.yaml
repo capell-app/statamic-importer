@@ -1,0 +1,6 @@
+title: Journal
+route: '/journal/{year}/{slug}'
+dated: true
+sort_dir: desc
+taxonomies:
+  - tags

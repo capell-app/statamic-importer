@@ -1,0 +1,27 @@
+title: Page
+tabs:
+  main:
+    display: Main
+    sections:
+      - fields:
+          - handle: title
+            field:
+              type: text
+              required: true
+          - handle: content
+            field:
+              type: markdown
+          - handle: hero_image
+            field:
+              type: assets
+              container: assets
+          - handle: sections
+            field:
+              type: replicator
+  sidebar:
+    sections:
+      - fields:
+          - handle: slug
+            field:
+              type: slug
+          - import: seo
