@@ -12,7 +12,7 @@ Antlers templates are never run or converted. They are listed by name instead. A
 
 When the run finishes, the old entries sit in the admin area as pages, ready for layouts, with the fields and templates the dry run listed still to rebuild.
 
-- **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/statamic-importer).
+- **Price and availability:** Not yet listed on the Capell Marketplace; price and availability are published with the listing.
 - **Licence:** Published under MIT in `composer.json`.
 - **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0`, `capell-app/core ^1.0.75`, `capell-app/migration-assistant ^1.0`, `illuminate/support ^11.0|^12.0|^13.0`, `league/commonmark ^2.8.1`, `spatie/laravel-package-tools ^1.15`, `symfony/html-sanitizer ^7.0|^8.0`, `symfony/yaml ^7.4|^8.0`.
 - **Install:** `composer require capell-app/statamic-importer:@beta`.
