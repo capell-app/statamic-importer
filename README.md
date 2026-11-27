@@ -12,7 +12,7 @@ Antlers templates are never run or converted. They are listed by name instead. A
 
 When the run finishes, the old entries sit in the admin area as pages, ready for layouts, with the fields and templates the dry run listed still to rebuild.
 
-- **Price and availability:** Not yet listed on the Capell Marketplace; price and availability are published with the listing.
+- **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/statamic-importer).
 - **Licence:** Published under MIT in `composer.json`.
 - **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0`, `capell-app/core ^1.0.75`, `capell-app/migration-assistant ^1.0`, `illuminate/support ^11.0|^12.0|^13.0`, `league/commonmark ^2.8.1`, `spatie/laravel-package-tools ^1.15`, `symfony/html-sanitizer ^7.0|^8.0`, `symfony/yaml ^7.4|^8.0`.
 - **Install:** `composer require capell-app/statamic-importer:@beta`.
@@ -37,13 +37,12 @@ Reading, reporting and importing are separate Actions: a confined, read-only sou
 
 ## Screens And Workflow
 
-Docs gap: add `docs/screenshots.json` before promoting this package with visual workflow claims.
+![Completed Statamic import session in Migration Assistant](docs/screenshots/statamic-import-session.png)
 
-- Admin index screen if the package has a Filament resource.
-- Create/edit screen if editors create records.
-- Settings/configuration screen when settings exist.
-- Frontend output when the package renders public pages.
-- Package detail or install intent screen when marketplace-owned.
+![Pages created by the Statamic import](docs/screenshots/statamic-imported-pages.png)
+
+- Completed Statamic import session in Migration Assistant (admin).
+- Pages created by the Statamic import (admin).
 
 ## Install Impact
 

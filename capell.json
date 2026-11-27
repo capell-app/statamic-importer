@@ -6,6 +6,7 @@
     "kind": "package",
     "capellApiVersion": "^1.0",
     "version": "1.x-dev",
+    "launchStatus": "preview",
     "description": "Brings the entries of a Statamic site onto a site built with Capell, each one becoming an ordinary page, after a dry run that writes nothing.",
     "product": {
         "group": "Capell Operations",
@@ -144,7 +145,18 @@
                 "answer": "Yes. Each entry is remembered by its Statamic ID, so a second run skips entries that have not changed and updates those that have. Any page someone has since edited in Capell is left alone."
             }
         ],
-        "screenshots": [],
+        "screenshots": [
+            {
+                "path": "docs/screenshots/statamic-import-session.png",
+                "alt": "A completed Statamic import session with a validation report and a result summary of pages created",
+                "caption": "After running Statamic Importer from the command line, review the completed session in Migration Assistant."
+            },
+            {
+                "path": "docs/screenshots/statamic-imported-pages.png",
+                "alt": "The Capell Pages list with pages imported from a Statamic site, the unpublished one as a draft",
+                "caption": "Imported entries appear as ordinary Capell pages, and anything unpublished in Statamic arrives as a draft."
+            }
+        ],
         "categories": ["console", "operations"]
     }
 }
