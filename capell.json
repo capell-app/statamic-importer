@@ -5,7 +5,7 @@
     "displayName": "Statamic Importer",
     "kind": "package",
     "capellApiVersion": "^1.0",
-    "version": "1.x-dev",
+    "version": "1.0.0",
     "launchStatus": "preview",
     "description": "Brings the entries of a Statamic site onto a site built with Capell, each one becoming an ordinary page, after a dry run that writes nothing.",
     "product": {
