@@ -30,6 +30,7 @@ final readonly class StatamicEntryData
         public ?string $blueprint,
         public array $taxonomies,
         public string $sourcePath,
+        public ?string $metaTitle = null,
     ) {}
 
     /** Stable source key for one localisation of an entry. */
@@ -56,6 +57,8 @@ final readonly class StatamicEntryData
             'parent' => $this->parentPageKey,
             'order' => $this->order,
             'taxonomies' => $this->taxonomies,
+            // Only present when set, so sources without SEO titles keep their checksum.
+            ...($this->metaTitle !== null ? ['meta_title' => $this->metaTitle] : []),
         ];
     }
 }

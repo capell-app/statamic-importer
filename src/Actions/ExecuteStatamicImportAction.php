@@ -248,7 +248,7 @@ final class ExecuteStatamicImportAction
             'language_id' => $languageId,
             'translatable_type' => $page->getMorphClass(),
             'translatable_id' => $page->getKey(),
-            'meta' => array_filter(['description' => $entry->description, 'slug' => $entry->slug], static fn (?string $value): bool => $value !== null),
+            'meta' => array_filter(['description' => $entry->description, 'slug' => $entry->slug, 'title' => $entry->metaTitle], static fn (?string $value): bool => $value !== null),
         ];
 
         $result = $importer->import($session, 'page-translation', $identity->key($entry->localisationKey()), $row, Translation::class, static function (Translation $translation) use ($row, $actorId): Translation {

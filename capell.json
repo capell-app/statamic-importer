@@ -147,14 +147,14 @@
         ],
         "screenshots": [
             {
-                "path": "docs/screenshots/statamic-import-session.png",
-                "alt": "A completed Statamic import session with a validation report and a result summary of pages created",
-                "caption": "After running Statamic Importer from the command line, review the completed session in Migration Assistant."
-            },
-            {
                 "path": "docs/screenshots/statamic-imported-pages.png",
                 "alt": "The Capell Pages list with pages imported from a Statamic site, the unpublished one as a draft",
                 "caption": "Imported entries appear as ordinary Capell pages, and anything unpublished in Statamic arrives as a draft."
+            },
+            {
+                "path": "docs/screenshots/statamic-import-session.png",
+                "alt": "A completed Statamic import session with a validation report and a result summary of pages created",
+                "caption": "After running Statamic Importer from the command line, review the completed session in Migration Assistant."
             }
         ],
         "categories": ["console", "operations"]

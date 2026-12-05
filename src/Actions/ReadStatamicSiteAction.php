@@ -18,7 +18,7 @@ use Throwable;
 /**
  * Reads a Statamic site checkout without running any of it.
  *
- * @phpstan-type RawEntry array{collection: string, site: string, id: string, origin: ?string, title: ?string, slug: string, html: string, description: ?string, published: bool, date: ?string, blueprint: ?string, taxonomies: array<string, list<string>>, file: string}
+ * @phpstan-type RawEntry array{collection: string, site: string, id: string, origin: ?string, title: ?string, slug: string, html: string, description: ?string, metaTitle: ?string, published: bool, date: ?string, blueprint: ?string, taxonomies: array<string, list<string>>, file: string}
  *
  * @method static StatamicSourceData run(string $path)
  */
@@ -33,7 +33,7 @@ final class ReadStatamicSiteAction
     /** Front matter keys the importer maps onto a Capell page or translation, or Statamic bookkeeping it deliberately ignores. */
     private const array MAPPED_FIELDS = [
         'id', 'title', 'slug', 'content', 'origin', 'blueprint', 'published', 'date',
-        'updated_by', 'updated_at', 'description', 'meta_description', 'seo_description', 'excerpt',
+        'updated_by', 'updated_at', 'description', 'meta_description', 'seo_description', 'excerpt', 'meta_title', 'seo_title',
     ];
 
     /** Blueprint field types whose values become page content or metadata. */
@@ -315,6 +315,16 @@ final class ReadStatamicSiteAction
             }
         }
 
+        $metaTitle = null;
+
+        foreach (['meta_title', 'seo_title'] as $key) {
+            if (is_string($data[$key] ?? null) && trim(strip_tags($data[$key])) !== '') {
+                $metaTitle = Str::limit(trim(strip_tags($data[$key])), 255, '');
+
+                break;
+            }
+        }
+
         return [
             'collection' => $collection,
             'site' => $site,
@@ -324,6 +334,7 @@ final class ReadStatamicSiteAction
             'slug' => Str::slug($slug) !== '' ? Str::slug($slug) : Str::slug($id),
             'html' => $html,
             'description' => $description,
+            'metaTitle' => $metaTitle,
             'published' => ($data['published'] ?? true) !== false,
             'date' => $this->normaliseDate($data['date'] ?? null) ?? $date,
             'blueprint' => is_string($data['blueprint'] ?? null) ? $data['blueprint'] : null,
@@ -403,6 +414,7 @@ final class ReadStatamicSiteAction
                 blueprint: $entry['blueprint'] ?? $root['blueprint'],
                 taxonomies: $entry['taxonomies'] !== [] ? $entry['taxonomies'] : $root['taxonomies'],
                 sourcePath: $entry['file'],
+                metaTitle: $entry['metaTitle'],
             );
         }
 

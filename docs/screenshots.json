@@ -7,6 +7,31 @@
     "outputDirectory": "packages/statamic-importer/docs/screenshots",
     "entries": [
         {
+            "id": "statamic-imported-pages",
+            "title": "Pages created by the Statamic import.",
+            "package": "statamic-importer",
+            "surface": "admin",
+            "targetType": "admin-resource",
+            "target": "/admin/pages",
+            "required": false,
+            "notes": "The real Pages list for the capture site the import wrote to, so the list and its SEO overview show only imported pages. Every fixture entry has a Statamic SEO title and description. The unpublished Statamic entry arrives as a draft.",
+            "useCase": "An editor finds the imported pages in the Pages list and checks which came across as drafts.",
+            "screenshotPath": "packages/statamic-importer/docs/screenshots/statamic-imported-pages.png",
+            "scenario": "admin-index",
+            "url": "/screenshot-fixtures/statamic-importer/pages",
+            "waitFor": ".fi-ta-table tbody tr",
+            "fullPage": true,
+            "maxHeight": 1090,
+            "evidenceKind": "installed-app-filament-capture",
+            "fixtureKind": "installed-app-disposable-seed",
+            "user": "admin",
+            "colorSchemes": ["light"],
+            "requiresPackages": [
+                "capell-app/statamic-importer",
+                "capell-app/migration-assistant"
+            ]
+        },
+        {
             "id": "statamic-import-session",
             "title": "Completed Statamic import session in Migration Assistant.",
             "package": "statamic-importer",
@@ -20,31 +45,6 @@
             "scenario": "admin-index",
             "url": "/screenshot-fixtures/statamic-importer/session",
             "waitFor": ".fi-section:has-text(\"Result summary\")",
-            "fullPage": true,
-            "maxHeight": 1090,
-            "evidenceKind": "installed-app-filament-capture",
-            "fixtureKind": "installed-app-disposable-seed",
-            "user": "admin",
-            "colorSchemes": ["light"],
-            "requiresPackages": [
-                "capell-app/statamic-importer",
-                "capell-app/migration-assistant"
-            ]
-        },
-        {
-            "id": "statamic-imported-pages",
-            "title": "Pages created by the Statamic import.",
-            "package": "statamic-importer",
-            "surface": "admin",
-            "targetType": "admin-resource",
-            "target": "/admin/pages",
-            "required": false,
-            "notes": "The real Pages list after the import, narrowed to the imported Northwind pages. The unpublished Statamic entry arrives as a draft.",
-            "useCase": "An editor finds the imported pages in the Pages list and checks which came across as drafts.",
-            "screenshotPath": "packages/statamic-importer/docs/screenshots/statamic-imported-pages.png",
-            "scenario": "admin-index",
-            "url": "/screenshot-fixtures/statamic-importer/pages",
-            "waitFor": ".fi-ta-table tbody tr",
             "fullPage": true,
             "maxHeight": 1090,
             "evidenceKind": "installed-app-filament-capture",

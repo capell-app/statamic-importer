@@ -21,6 +21,7 @@ Statamic Importer reads a Statamic site's flat files and turns its collection en
 | `title`, Markdown or Bard `content`                               | Translation title and sanitised HTML content                                         |
 | `slug` and collection `route`                                     | Page address per language (`{slug}`, `{parent_uri}`, `{year}`, `{month}`, `{day}`)   |
 | `meta_description`, `seo_description`, `description` or `excerpt` | Translation description                                                              |
+| `meta_title` or `seo_title`                                       | Translation SEO title                                                                |
 | `published: false`                                                | Draft page                                                                           |
 | `date` or dated file name                                         | Publish date                                                                         |
 | Structure tree                                                    | Address path (`{parent_uri}`), plus parent and order kept in the page source details |

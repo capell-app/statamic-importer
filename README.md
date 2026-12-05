@@ -37,12 +37,12 @@ Reading, reporting and importing are separate Actions: a confined, read-only sou
 
 ## Screens And Workflow
 
-![Completed Statamic import session in Migration Assistant](docs/screenshots/statamic-import-session.png)
-
 ![Pages created by the Statamic import](docs/screenshots/statamic-imported-pages.png)
 
-- Completed Statamic import session in Migration Assistant (admin).
+![Completed Statamic import session in Migration Assistant](docs/screenshots/statamic-import-session.png)
+
 - Pages created by the Statamic import (admin).
+- Completed Statamic import session in Migration Assistant (admin).
 
 ## Install Impact
 

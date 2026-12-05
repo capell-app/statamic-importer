@@ -74,6 +74,18 @@ it('imports entries as pages with translations, addresses, source hierarchy and 
         ->and(ImportRollbackReport::query()->where('import_session_id', $result->session->getKey())->exists())->toBeTrue();
 });
 
+it('imports the Statamic SEO title as the translation meta title and leaves entries without one empty', function (): void {
+    ExecuteStatamicImportAction::run(StatamicFixture::path(), StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+
+    $languageId = $this->site->language_id;
+    $translation = static fn (string $entryId): Translation => importedStatamicPage($entryId)->translations()->where('language_id', $languageId)->firstOrFail();
+
+    expect($translation('7f1a2b3c-about')->meta_title)->toBe('About Northwind Studio, a small web studio in Leeds')
+        ->and($translation('a1b2c3d4-hello')->meta_title)->toBe('Hello, world: why Northwind moved its studio site')
+        ->and($translation('9d4e5f6a-team')->meta_title)->toBe('')
+        ->and($translation('9d4e5f6a-team')->meta)->not->toHaveKey('title');
+});
+
 it('skips unchanged entries, updates changed ones and leaves pages edited in Capell alone on a rerun', function (): void {
     $site = StatamicFixture::copy();
     ExecuteStatamicImportAction::run($site, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
