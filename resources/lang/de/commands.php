@@ -24,6 +24,7 @@ return [
         'page_conflict' => 'Die Seite für :entry wurde nach dem letzten Import in Capell bearbeitet und blieb daher unverändert.',
         'translation_conflict' => 'Die Übersetzung für :entry wurde nach dem letzten Import in Capell bearbeitet und blieb daher unverändert.',
         'url_conflict' => 'Die Adresse :url wurde nach dem letzten Import in Capell geändert und blieb daher unverändert.',
+        'waits_for_approval' => 'Änderungen auf dieser Website warten auf eine Freigabe. Neue Inhalte kamen daher unveröffentlicht an, und Inhalte, die Besucher sehen können, blieben unverändert: Sie zählen als „Unberührt gelassen“, wo der Import sie geändert hätte. Öffnen Sie die Seitenliste, um das Neue zu prüfen und zu veröffentlichen.',
         'url_taken' => 'Die Adresse :url wird bereits von einer anderen Seite verwendet, daher wurde :entry ohne Adresse importiert. Legen Sie im Seiteneditor eine Adresse fest.',
         'dry_run_heading' => 'Testlauf: Es wurde nichts geschrieben. Fügen Sie --execute mit Website, Layout, Blueprint, Sprache und Benutzer hinzu, um zu importieren.',
         'executed' => 'Import abgeschlossen. Migration-Assistant-Sitzung: :session.',

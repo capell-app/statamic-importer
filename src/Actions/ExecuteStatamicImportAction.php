@@ -17,6 +17,7 @@ use Capell\Core\Support\TableName;
 use Capell\MigrationAssistant\Actions\ClaimImportSessionForExecutionAction;
 use Capell\MigrationAssistant\Actions\CreateDatabaseRollbackReportAction;
 use Capell\MigrationAssistant\Actions\Imports\AuthorizeExternalPageImportTargetAction;
+use Capell\MigrationAssistant\Actions\Imports\DescribeImportDestinationAction;
 use Capell\MigrationAssistant\Data\DatabaseRollbackChange;
 use Capell\MigrationAssistant\Data\ExternalPageImportTargetData;
 use Capell\MigrationAssistant\Enums\ImportSessionKind;
@@ -149,6 +150,11 @@ final class ExecuteStatamicImportAction
         $counts = ['pages' => $this->emptyCounts(), 'translations' => $this->emptyCounts(), 'urls' => $this->emptyCounts()];
         $changes = [];
         $warnings = $languageWarnings;
+
+        if (DescribeImportDestinationAction::keepsImportsApart()) {
+            $warnings[] = (string) __('capell-statamic-importer::commands.import.waits_for_approval');
+        }
+
         $actorId = is_int($session->user_id) ? $session->user_id : null;
 
         foreach ($this->groupByPage($source) as $pageKey => $localisations) {
@@ -337,7 +343,7 @@ final class ExecuteStatamicImportAction
         return [new DatabaseRollbackChange(PageUrl::query()->withoutGlobalScopes()->findOrFail($result->targetId), $result->beforeImage, $result)];
     }
 
-    /** A URL is free when nothing holds it, or only this entry's own earlier import does. */
+    /** A URL is free when nothing outside the bin holds it, or only this entry's own earlier import does. */
     private function urlTakenByOthers(ImportSession $session, string $key, int $siteId, int $languageId, string $url): bool
     {
         $own = DB::table(TableName::resolve('import_source_keys'))->where([
@@ -349,6 +355,7 @@ final class ExecuteStatamicImportAction
 
         return PageUrl::query()
             ->withoutGlobalScopes()
+            ->whereNull('deleted_at')
             ->where('site_id', $siteId)
             ->where('language_id', $languageId)
             ->whereRaw('LOWER(url) = ?', [mb_strtolower($url)])
@@ -400,7 +407,7 @@ final class ExecuteStatamicImportAction
                 continue;
             }
 
-            if (! $supported->contains(fn (Language $language): bool => $this->intKey($language) === $languageId)) {
+            if ($supported->doesntContain(fn (Language $language): bool => $this->intKey($language) === $languageId)) {
                 throw new ImportRefusedException((string) __('capell-statamic-importer::commands.import.language_not_on_site', ['site' => $handle]));
             }
 
@@ -479,7 +486,7 @@ final class ExecuteStatamicImportAction
     {
         $key = $model->getKey();
 
-        if (! is_int($key) && ! (is_string($key) && ctype_digit($key))) {
+        if (! is_int($key) && (! is_string($key) || ! ctype_digit($key))) {
             throw new ImportRefusedException((string) __('capell-statamic-importer::commands.import.integer_key_required'));
         }
 

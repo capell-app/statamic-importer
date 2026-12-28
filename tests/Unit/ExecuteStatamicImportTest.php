@@ -9,6 +9,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\MigrationAssistant\Actions\ExecuteImportRollbackAction;
 use Capell\MigrationAssistant\Data\ExternalPageImportTargetData;
 use Capell\MigrationAssistant\Enums\ImportSessionStatus;
 use Capell\MigrationAssistant\Exceptions\ImportRefusedException;
@@ -21,6 +22,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
@@ -72,6 +74,50 @@ it('imports entries as pages with translations, addresses, source hierarchy and 
         ->and(importedStatamicPage('3c2d1e0f-contact')->isDraftSentinel())->toBeTrue()
         ->and(data_get(importedStatamicPage('a1b2c3d4-hello')->meta, 'statamic.taxonomies'))->toBe(['tags' => ['laravel', 'cms']])
         ->and(ImportRollbackReport::query()->where('import_session_id', $result->session->getKey())->exists())->toBeTrue();
+});
+
+it('imports the same entries at the same addresses again after an undo, though their pages are in the bin', function (): void {
+    $import = fn () => ExecuteStatamicImportAction::run(StatamicFixture::path(), StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+    $addresses = static fn (): array => PageUrl::query()->where('pageable_type', (new Page)->getMorphClass())->pluck('url')->sort()->values()->all();
+    $first = $import();
+    $before = $addresses();
+    $this->admin->givePermissionTo(Permission::findOrCreate('import-session.rollback', 'web'));
+
+    $undone = ExecuteImportRollbackAction::run(ImportRollbackReport::query()->where('import_session_id', $first->session->getKey())->sole(), actor: $this->admin);
+
+    expect($undone->skipped)->toBe([])
+        ->and($undone->pagesBinned)->toBe(7)
+        ->and(Page::query()->withoutGlobalScopes()->onlyTrashed()->count())->toBe(7)
+        ->and($addresses())->toBe([]);
+
+    expect(data_get($import()->summary, 'entities.pages.created'))->toBe(7)
+        ->and($before)->not->toBe([])
+        ->and($addresses())->toBe($before);
+});
+
+it('leaves the words it added to an older page on an undo, and uses them when the same import runs again', function (): void {
+    $folder = StatamicFixture::copy();
+    $french = $folder . '/content/collections/pages/fr/about.md';
+    $words = (string) file_get_contents($french);
+    unlink($french);
+    $import = fn () => ExecuteStatamicImportAction::run($folder, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+    $import();
+    file_put_contents($french, $words);
+    $second = $import();
+    $about = importedStatamicPage('7f1a2b3c-about');
+    $added = static fn (): array => [$about->translations()->pluck('id')->sort()->values()->all(), PageUrl::query()->where('pageable_id', $about->getKey())->pluck('url')->sort()->values()->all()];
+    $before = $added();
+    $this->admin->givePermissionTo(Permission::findOrCreate('import-session.rollback', 'web'));
+
+    $undone = ExecuteImportRollbackAction::run(ImportRollbackReport::query()->where('import_session_id', $second->session->getKey())->sole(), actor: $this->admin);
+
+    // The page has room for one text in a language, so its French words cannot wait in the bin. Their address can.
+    expect($undone->skipped)->toBe([])
+        ->and($undone->stays)->toBe(['translation' => 1])
+        ->and($added())->toBe([$before[0], ['/about']]);
+
+    expect(data_get($import()->summary, 'entities.translations'))->toMatchArray(['created' => 0, 'conflict' => 0])
+        ->and($added())->toBe($before);
 });
 
 it('imports the Statamic SEO title as the translation meta title and leaves entries without one empty', function (): void {

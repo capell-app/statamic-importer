@@ -24,6 +24,7 @@ return [
         'page_conflict' => 'The page for :entry was edited in Capell after the last import, so it was left as it is.',
         'translation_conflict' => 'The translation for :entry was edited in Capell after the last import, so it was left as it is.',
         'url_conflict' => 'The address :url was changed in Capell after the last import, so it was left as it is.',
+        'waits_for_approval' => 'Changes on this site wait for approval. So new content came in unpublished, and content that visitors can see was left as it is: it counts as “Left alone” where the import would have changed it. Open the list of pages to check and publish what is new.',
         'url_taken' => 'The address :url is already used by another page, so :entry was imported without an address. Give it one in the page editor.',
         'dry_run_heading' => 'Dry run: nothing was written. Add --execute with a site, layout, blueprint, language and user to import.',
         'executed' => 'Import finished. Migration Assistant session: :session.',

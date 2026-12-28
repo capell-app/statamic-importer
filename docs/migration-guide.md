@@ -43,7 +43,7 @@ Run the same command again after editing the Statamic source. Unchanged entries 
 
 ## 8. Roll back
 
-Each run that changes something writes a rollback report to its Migration Assistant session. Use the session's rollback action in the admin area to undo that run.
+Each run that changes something writes a rollback report to its Migration Assistant session. To undo that run, follow [how to undo an import](../../migration-assistant/docs/admin-guide.md#how-to-undo-an-import). Pages go to the bin. Words that a run added to an older page stay, and the same import uses them again.
 
 ## 9. Rebuild what did not come across
 
