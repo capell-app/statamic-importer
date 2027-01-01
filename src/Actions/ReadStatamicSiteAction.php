@@ -18,7 +18,7 @@ use Throwable;
 /**
  * Reads a Statamic site checkout without running any of it.
  *
- * @phpstan-type RawEntry array{collection: string, site: string, id: string, origin: ?string, title: ?string, slug: string, html: string, description: ?string, metaTitle: ?string, published: bool, date: ?string, blueprint: ?string, taxonomies: array<string, list<string>>, file: string}
+ * @phpstan-type RawEntry array{collection: string, site: string, id: string, origin: ?string, title: ?string, slug: string, html: ?string, description: ?string, metaTitle: ?string, published: bool, protected: bool, date: ?string, blueprint: ?string, taxonomies: array<string, list<string>>, file: string}
  *
  * @method static StatamicSourceData run(string $path)
  */
@@ -26,6 +26,8 @@ final class ReadStatamicSiteAction
 {
     use AsFake;
     use AsObject;
+
+    public const string SITE_IS_PROTECTED = 'The whole Statamic site is behind a password or a login (config/statamic/protect.php), so no entry counts as published. Publish the pages here that visitors may see.';
 
     /** Order given to entries outside a collection structure. */
     private const int UNSTRUCTURED_ORDER = 1_000_000;
@@ -54,6 +56,8 @@ final class ReadStatamicSiteAction
     /** @var array<string, true> */
     private array $risks = [];
 
+    private bool $siteIsProtected = false;
+
     /** @var list<string> */
     private array $errors = [];
 
@@ -64,6 +68,12 @@ final class ReadStatamicSiteAction
         $this->unmapped = ['fields' => [], 'templates' => [], 'bard' => [], 'blueprint_fields' => [], 'navigation' => []];
         $this->risks = [];
         $this->errors = [];
+
+        $this->siteIsProtected = $this->protectsWholeSite();
+
+        if ($this->siteIsProtected) {
+            $this->risks[self::SITE_IS_PROTECTED] = true;
+        }
 
         $sites = $this->sites();
         $defaultSite = array_key_first($sites);
@@ -91,9 +101,10 @@ final class ReadStatamicSiteAction
             }
 
             $collectionCounts[$handle] = $this->countBySite($raw);
-            array_push($entries, ...$this->resolveEntries($handle, $config, $raw, $tree, $defaultSite));
+            array_push($entries, ...$this->resolveEntries($handle, $config, $raw, $tree));
         }
 
+        $entries = $this->withEntryLinks($entries);
         usort($entries, static fn (StatamicEntryData $a, StatamicEntryData $b): int => [$a->depth, $a->collection, $a->order, $a->site === $defaultSite ? 0 : 1, $a->id]
             <=> [$b->depth, $b->collection, $b->order, $b->site === $defaultSite ? 0 : 1, $b->id]);
 
@@ -124,7 +135,7 @@ final class ReadStatamicSiteAction
             defaultSite: $defaultSite,
             entries: $entries,
             inventory: $inventory,
-            unmapped: array_map(static fn (array $values): array => array_keys($values), $this->unmapped),
+            unmapped: array_map(array_keys(...), $this->unmapped),
             risks: array_keys($this->risks),
             refusals: $this->source->refusals(),
             errors: $this->errors,
@@ -287,7 +298,9 @@ final class ReadStatamicSiteAction
         }
 
         $content = $data['content'] ?? $body;
-        $html = '';
+        // A translation without a text of its own shows the text of its original. An emptied one says so with the key.
+        $inherits = ! array_key_exists('content', $data) && trim((string) $body) === '';
+        $html = $inherits ? null : '';
 
         if (is_array($content)) {
             $bard = $this->renderer->bard($content);
@@ -336,6 +349,7 @@ final class ReadStatamicSiteAction
             'description' => $description,
             'metaTitle' => $metaTitle,
             'published' => ($data['published'] ?? true) !== false,
+            'protected' => ($data['protect'] ?? null) !== null && $data['protect'] !== false,
             'date' => $this->normaliseDate($data['date'] ?? null) ?? $date,
             'blueprint' => is_string($data['blueprint'] ?? null) ? $data['blueprint'] : null,
             'taxonomies' => $taxonomies,
@@ -352,7 +366,7 @@ final class ReadStatamicSiteAction
      * @param  array<string, array{parent: ?string, depth: int, order: int}>  $tree
      * @return list<StatamicEntryData>
      */
-    private function resolveEntries(string $collection, array $config, array $raw, array $tree, string $defaultSite): array
+    private function resolveEntries(string $collection, array $config, array $raw, array $tree): array
     {
         $byId = [];
 
@@ -407,9 +421,9 @@ final class ReadStatamicSiteAction
                 title: $title,
                 slug: $slug,
                 url: $this->url($config, $entry, $rootId === $rootEntryId, $tree, $rootEntryId, $slugIndex, $byId, $rootId, $collection),
-                html: $entry['html'],
+                html: $entry['html'] ?? $root['html'] ?? '',
                 description: $entry['description'],
-                published: $entry['published'],
+                published: $entry['published'] && ! $this->isHiddenFromVisitors($config, $entry, $root),
                 date: $entry['date'] ?? $root['date'],
                 blueprint: $entry['blueprint'] ?? $root['blueprint'],
                 taxonomies: $entry['taxonomies'] !== [] ? $entry['taxonomies'] : $root['taxonomies'],
@@ -419,6 +433,74 @@ final class ReadStatamicSiteAction
         }
 
         return $resolved;
+    }
+
+    /** The setting is PHP, so it is read as text and never run. Anything but an empty one counts as protection. */
+    private function protectsWholeSite(): bool
+    {
+        $code = '';
+
+        foreach (token_get_all($this->source->read('config/statamic/protect.php') ?? '') as $token) {
+            if (! is_array($token) || ! in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)) {
+                $code .= is_array($token) ? $token[1] : $token;
+            }
+        }
+
+        return preg_match('/[\'"]default[\'"]\s*=>\s*+(?!(?:null|false)\s*[,\])])/i', $code) === 1;
+    }
+
+    /**
+     * Whether the old site kept a published entry from visitors: behind a password or a login, or in a collection that
+     * makes past dates private. A date still to come hides the page here by itself.
+     *
+     * @param  array<array-key, mixed>  $config
+     * @param  RawEntry  $entry
+     * @param  RawEntry  $root
+     */
+    private function isHiddenFromVisitors(array $config, array $entry, array $root): bool
+    {
+        $inherited = data_get($config, 'inject.protect');
+
+        if ($this->siteIsProtected || $entry['protected'] || $root['protected'] || ($inherited !== null && $inherited !== false)) {
+            return true;
+        }
+
+        $date = $entry['date'] ?? $root['date'];
+
+        return $date !== null && data_get($config, 'date_behavior.past') === 'private' && CarbonImmutable::parse($date)->isPast();
+    }
+
+    /**
+     * A text links to another entry by the id of that entry, so its address is known only once every entry is read.
+     *
+     * @param  list<StatamicEntryData>  $entries
+     * @return list<StatamicEntryData>
+     */
+    private function withEntryLinks(array $entries): array
+    {
+        $addresses = [];
+        $inOneLanguage = [];
+
+        foreach ($entries as $entry) {
+            if ($entry->url !== null) {
+                $addresses[$entry->id] = $entry->url;
+                $inOneLanguage[$entry->site][Str::after($entry->pageKey, ':')] = $entry->url;
+            }
+        }
+
+        return array_map(function (StatamicEntryData $entry) use ($addresses, $inOneLanguage): StatamicEntryData {
+            $html = StatamicContentRenderer::resolveEntryLinks($entry->html, function (string $id) use ($entry, $addresses, $inOneLanguage): ?string {
+                $url = $inOneLanguage[$entry->site][$id] ?? $addresses[$id] ?? null;
+
+                if ($url === null) {
+                    $this->risks[sprintf('%s links to an entry that has no address, so the words stay and the link goes.', $entry->sourcePath)] = true;
+                }
+
+                return $url;
+            });
+
+            return $html === $entry->html ? $entry : $entry->withHtml($html);
+        }, $entries);
     }
 
     /**

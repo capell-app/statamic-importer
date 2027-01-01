@@ -14,18 +14,20 @@ Statamic Importer reads a Statamic site's flat files and turns its collection en
 
 ## What it maps
 
-| Statamic                                                          | Capell                                                                               |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Entry (original)                                                  | Page in the target site, with the target layout and blueprint                        |
-| Entry localisation (`origin`)                                     | Translation of that page in the mapped language                                      |
-| `title`, Markdown or Bard `content`                               | Translation title and sanitised HTML content                                         |
-| `slug` and collection `route`                                     | Page address per language (`{slug}`, `{parent_uri}`, `{year}`, `{month}`, `{day}`)   |
-| `meta_description`, `seo_description`, `description` or `excerpt` | Translation description                                                              |
-| `meta_title` or `seo_title`                                       | Translation SEO title                                                                |
-| `published: false`                                                | Draft page                                                                           |
-| `date` or dated file name                                         | Publish date                                                                         |
-| Structure tree                                                    | Address path (`{parent_uri}`), plus parent and order kept in the page source details |
-| Taxonomy terms on the entry                                       | Kept in the page's source details                                                    |
+| Statamic                                                          | Capell                                                                                           |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Entry (original)                                                  | Page in the target site, with the target layout and blueprint                                    |
+| Entry localisation (`origin`)                                     | Translation of that page in the mapped language                                                  |
+| `title`, Markdown or Bard `content`                               | Translation title and sanitised HTML content                                                     |
+| Link to another entry (`statamic://entry::…`)                     | Link to the imported page, in the same language                                                  |
+| `slug` and collection `route`                                     | Page address per language (`{slug}`, `{parent_uri}`, `{year}`, `{month}`, `{day}`)               |
+| `meta_description`, `seo_description`, `description` or `excerpt` | Translation description                                                                          |
+| `meta_title` or `seo_title`                                       | Translation SEO title                                                                            |
+| `published`                                                       | Every new page is a draft. With `--publish-from-source-status` published entries go live at once |
+| `published: false`                                                | Draft page. A translation that is unpublished while its page is public is left out               |
+| `date` or dated file name                                         | Publish date                                                                                     |
+| Structure tree                                                    | Address path (`{parent_uri}`), plus parent and order kept in the page source details             |
+| Taxonomy terms on the entry                                       | Kept in the page's source details                                                                |
 
 ## What it does not map
 

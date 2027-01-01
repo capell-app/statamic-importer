@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Enums\CapellPermission;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
     Notification::fake();
@@ -153,6 +155,73 @@ it('skips unchanged entries, updates changed ones and leaves pages edited in Cap
         ->and(importedStatamicPage('a1b2c3d4-hello')->name)->toBe('Renamed in Capell');
 });
 
+it('never shows visitors a translation that is a draft on the old site', function (): void {
+    // Bug caught: only the original's state counted, so an unpublished translation went live with its page.
+    $folder = StatamicFixture::copy();
+    $file = $folder . '/content/collections/pages/fr/about.md';
+    file_put_contents($file, str_replace("slug: a-propos\n", "slug: a-propos\npublished: false\n", (string) file_get_contents($file)));
+    $import = fn () => ExecuteStatamicImportAction::run($folder, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin, publish: true);
+
+    $summary = $import()->summary;
+    $about = importedStatamicPage('7f1a2b3c-about');
+    $frenchWords = fn (): bool => $about->translations()->where('language_id', $this->french->getKey())->exists();
+
+    expect($about->isDraftSentinel())->toBeFalse()
+        ->and($frenchWords())->toBeFalse()
+        ->and(PageUrl::query()->where('url', '/a-propos')->exists())->toBeFalse()
+        ->and(json_encode(data_get($summary, 'warnings'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))->toContain('pages/fr/about.md');
+
+    // Published on the old site since: the next import brings it.
+    file_put_contents($file, str_replace("published: false\n", '', (string) file_get_contents($file)));
+    $import();
+
+    expect($frenchWords())->toBeTrue();
+});
+
+it('brings pages in unpublished for somebody who may write on the site but not publish', function (): void {
+    // Bug caught: the import never asked whether this person may publish, so their pages went live.
+    foreach (['Create:Page', 'Update:Page', CapellPermission::PublishPage->name()] as $right) {
+        Permission::findOrCreate($right, 'web');
+    }
+
+    $writer = Role::findOrCreate('writer', 'web');
+    $writer->syncPermissions(['Create:Page', 'Update:Page']);
+
+    $author = User::factory()->createOne();
+    $author->assignRoleForSite($this->site, $writer);
+
+    $folder = StatamicFixture::copy();
+    $import = fn (User $person) => ExecuteStatamicImportAction::run($folder, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $person, publish: true);
+
+    $warnings = json_encode(data_get($import($author)->summary, 'warnings'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    expect(importedStatamicPage('7f1a2b3c-about')->isDraftSentinel())->toBeTrue()
+        ->and($warnings)->toContain((string) __('capell-statamic-importer::commands.import.waits_for_publisher'))
+        ->and(auth()->user())->toBeNull();
+
+    $writer->givePermissionTo(CapellPermission::PublishPage->name());
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    file_put_contents($folder . '/content/collections/pages/default/about.md', str_replace('title: ', 'title: New ', (string) file_get_contents($folder . '/content/collections/pages/default/about.md')));
+    $import($author->fresh() ?? $author);
+
+    expect(importedStatamicPage('7f1a2b3c-about')->isDraftSentinel())->toBeFalse();
+});
+
+it('brings new pages in as drafts, and leaves a page live that was published here', function (): void {
+    // Bug caught: every page of the old site was public the moment the import ran, before anybody had looked at one.
+    $folder = StatamicFixture::copy();
+    $import = fn () => ExecuteStatamicImportAction::run($folder, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin);
+    $import();
+    $about = importedStatamicPage('7f1a2b3c-about');
+    expect($about->isDraftSentinel())->toBeTrue();
+
+    $about->forceFill(['visible_from' => now()->subDay()])->save();
+    file_put_contents($folder . '/content/collections/pages/default/about.md', str_replace('title: ', 'title: New ', (string) file_get_contents($folder . '/content/collections/pages/default/about.md')));
+    $import();
+
+    expect(importedStatamicPage('7f1a2b3c-about')->isDraftSentinel())->toBeFalse();
+});
+
 it('refuses an actor who cannot use the target site', function (): void {
     $outsider = User::factory()->create();
 
@@ -263,3 +332,31 @@ it('requires a source name with --execute and an authorised actor for a dry run 
         '--actor-id' => (string) $outsider->getKey(),
     ]))->toBe(1);
 });
+
+it('keeps entries hidden that visitors of the old site could not open', function (string $how): void {
+    $folder = StatamicFixture::copy();
+    if ($how === 'protect') {
+        $file = $folder . '/content/collections/pages/default/about.md';
+        file_put_contents($file, preg_replace('/\A---\n/', "---\nprotect: password\n", (string) file_get_contents($file)));
+        $id = '7f1a2b3c-about';
+    } else {
+        file_put_contents($folder . '/content/collections/blog.yaml', "\ndate_behavior:\n  past: private\n  future: public\n", FILE_APPEND);
+        preg_match('/^id: (.+)$/m', (string) file_get_contents($folder . '/content/collections/blog/2024-03-01.hello-world.md'), $m);
+        $id = trim($m[1] ?? '', " '\"");
+    }
+
+    ExecuteStatamicImportAction::run($folder, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin, publish: true);
+    expect(importedStatamicPage($id)->isDraftSentinel())->toBeTrue();
+})->with(['protect', 'past private']);
+
+it('keeps every entry a draft when the whole old site was protected', function (string $default, bool $hidden): void {
+    // Outcome: entries behind a site-wide password went live for everybody.
+    $folder = StatamicFixture::copy();
+    @mkdir($folder . '/config/statamic', 0o777, true);
+    file_put_contents($folder . '/config/statamic/protect.php', "<?php\n\nreturn [\n    // 'default' => 'logged_in',\n    'default' => " . $default . ",\n    'schemes' => ['password' => ['driver' => 'password']],\n];\n");
+
+    $result = ExecuteStatamicImportAction::run($folder, StatamicSourceIdentity::fromHandle('northwind'), $this->target, [], $this->admin, publish: true);
+
+    expect(importedStatamicPage('7f1a2b3c-about')->isDraftSentinel())->toBe($hidden)
+        ->and(str_contains(json_encode($result->summary['warnings'], JSON_THROW_ON_ERROR), 'behind a password'))->toBe($hidden);
+})->with([["'password'", true], ["env('PROTECT')", true], ['null', false]]);

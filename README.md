@@ -8,13 +8,13 @@ A dry run writes nothing. It counts entries, sites, taxonomies, navigation, asse
 
 Each entry is remembered by its Statamic ID. Running the import again skips entries that have not changed and updates those that have. Any page someone has since edited in Capell is left alone. Every run keeps a rollback report.
 
-Antlers templates are never run or converted. They are listed by name instead. Asset files, navigation menus and taxonomy terms are counted but not copied, and users stay behind. Unpublished entries arrive as drafts.
+Antlers templates are never run or converted. They are listed by name instead. Asset files, navigation menus and taxonomy terms are counted but not copied, and users stay behind. New pages arrive as drafts.
 
 When the run finishes, the old entries sit in the admin area as pages, ready for layouts, with the fields and templates the dry run listed still to rebuild.
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/statamic-importer).
 - **Licence:** Published under MIT in `composer.json`.
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0`, `capell-app/core ^1.0.87`, `capell-app/migration-assistant ^1.0.62`, `illuminate/support ^11.0|^12.0|^13.0`, `league/commonmark ^2.8.1`, `spatie/laravel-package-tools ^1.15`, `symfony/html-sanitizer ^7.0|^8.0`, `symfony/yaml ^7.4|^8.0`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0`, `capell-app/core ^1.0.87`, `capell-app/migration-assistant ^1.0.63`, `illuminate/support ^11.0|^12.0|^13.0`, `league/commonmark ^2.8.1`, `spatie/laravel-package-tools ^1.15`, `symfony/html-sanitizer ^7.0|^8.0`, `symfony/yaml ^7.4|^8.0`.
 - **Install:** `composer require capell-app/statamic-importer:@beta`.
 
 ## Quick Start
@@ -33,16 +33,17 @@ Reading, reporting and importing are separate Actions: a confined, read-only sou
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0`, `capell-app/core ^1.0.87`, `capell-app/migration-assistant ^1.0.62`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0`, `capell-app/core ^1.0.87`, `capell-app/migration-assistant ^1.0.63`.
 
 ## Screens And Workflow
 
-![Pages created by the Statamic import](docs/screenshots/statamic-imported-pages.png)
+![Close-up of pages brought from Statamic](docs/screenshots/statamic-importer-close-up.webp)
 
-![Completed Statamic import session in Migration Assistant](docs/screenshots/statamic-import-session.png)
+![Pages created by the Statamic import](docs/screenshots/statamic-imported-pages.png)
 
 - Pages created by the Statamic import (admin).
 - Completed Statamic import session in Migration Assistant (admin).
+- Close-up of pages brought from Statamic (admin).
 
 ## Install Impact
 

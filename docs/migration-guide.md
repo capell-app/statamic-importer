@@ -31,6 +31,8 @@ php artisan statamic-importer:import /path/to/statamic-site --execute --source=n
     --site=1 --layout=1 --blueprint=1 --language=1 --actor-id=1
 ```
 
+New pages arrive as drafts, so you can look at them first and publish them in the page list. Add `--publish-from-source-status` to put the entries that were published in Statamic live at once; the actor needs the right to publish. A page that is here from an earlier run stays live or a draft as it is.
+
 `--source` names this Statamic site; reuse the same name on every run so reruns update the same pages, and give a different site a different name so the two never overwrite each other. The actor must be able to use the target site. The result table shows pages, translations and addresses created, updated, skipped and left alone. An address already used by another page is not taken; the page is imported without one and a warning names it.
 
 ## 6. Refresh search

@@ -4,8 +4,8 @@
     "scenarios": {
         "default": {
             "source": {
-                "ref": "origin/main",
-                "commit": "921ee83df31e42dd3f764dd9a2cb6279a3be0691",
+                "ref": "HEAD",
+                "commit": "430d430f252d0e45df5361d2aa1856591ea2a060",
                 "providers": {
                     "Providers/StatamicImporterServiceProvider.php": "84f9035b0ac784fd0d4546743ea364bfa0a2aa1d8be02cd0c1a67fc54f4962e2"
                 },

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\StatamicImporter\Support;
 
-use League\CommonMark\CommonMarkConverter;
+use Closure;
+use Illuminate\Support\Str;
+use League\CommonMark\GithubFlavoredMarkdownConverter;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
@@ -21,6 +23,9 @@ final class StatamicContentRenderer
 
     private const int MAX_BARD_DEPTH = 40;
 
+    /** Stands in for a link to another entry until the address of that entry is known. */
+    private const string ENTRY_LINK = '/capell-statamic-entry/';
+
     private ?HtmlSanitizer $sanitizer = null;
 
     /** @var list<string> Bard node or set types with no HTML equivalent, collected while rendering. */
@@ -31,15 +36,30 @@ final class StatamicContentRenderer
         return preg_match('/\{\{.*?\}\}/s', $text) === 1;
     }
 
+    /**
+     * Puts the address of an entry where the text links to the entry. A link whose entry has none becomes plain words.
+     *
+     * @param  Closure(string): ?string  $address  entry id => address
+     */
+    public static function resolveEntryLinks(string $html, Closure $address): string
+    {
+        return preg_replace_callback('/ href="' . preg_quote(self::ENTRY_LINK, '/') . '([A-Za-z0-9_-]+)([^"]*)"/', static function (array $matches) use ($address): string {
+            $url = $address($matches[1]);
+
+            return $url === null ? '' : ' href="' . e($url) . $matches[2] . '"';
+        }, $html) ?? $html;
+    }
+
     public function markdown(string $markdown): string
     {
-        $converter = new CommonMarkConverter([
+        // Tables and struck-out words belong to Statamic's Markdown as well.
+        $converter = new GithubFlavoredMarkdownConverter([
             'html_input' => 'escape',
             'allow_unsafe_links' => false,
             'max_nesting_level' => 50,
         ]);
 
-        return $this->sanitize((string) $converter->convert($markdown));
+        return $this->sanitize((string) $converter->convert($this->markEntryLinks($markdown)));
     }
 
     /**
@@ -91,7 +111,8 @@ final class StatamicContentRenderer
         $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
         $children = fn (): string => $this->bardNodes($content, $depth + 1);
 
-        return match ($type) {
+        // Statamic before 3.4 stored bullet_list where later versions store bulletList.
+        return match (Str::camel($type)) {
             'text' => $this->bardText($node),
             'paragraph' => '<p>' . $children() . '</p>',
             'heading' => $this->bardHeading($attrs, $children()),
@@ -100,9 +121,14 @@ final class StatamicContentRenderer
             'listItem' => '<li>' . $children() . '</li>',
             'blockquote' => '<blockquote>' . $children() . '</blockquote>',
             'codeBlock' => '<pre><code>' . $children() . '</code></pre>',
+            'table' => '<table><tbody>' . $children() . '</tbody></table>',
+            'tableRow' => '<tr>' . $children() . '</tr>',
+            'tableHeader' => '<th>' . $children() . '</th>',
+            'tableCell' => '<td>' . $children() . '</td>',
             'horizontalRule' => '<hr>',
             'hardBreak' => '<br>',
-            default => $this->unmappedBardNode($type, $attrs),
+            // What stands around the words is unknown here, but the words are the owner's.
+            default => $this->unmappedBardNode($type, $attrs) . $children(),
         };
     }
 
@@ -151,13 +177,18 @@ final class StatamicContentRenderer
                 'strike' => '<s>' . $text . '</s>',
                 'code' => '<code>' . $text . '</code>',
                 'link' => is_string($markAttrs['href'] ?? null)
-                    ? '<a href="' . e($markAttrs['href']) . '">' . $text . '</a>'
+                    ? '<a href="' . e($this->markEntryLinks($markAttrs['href'])) . '">' . $text . '</a>'
                     : $text,
                 default => $text,
             };
         }
 
         return $text;
+    }
+
+    private function markEntryLinks(string $text): string
+    {
+        return str_replace('statamic://entry::', self::ENTRY_LINK, $text);
     }
 
     private function sanitizer(): HtmlSanitizer

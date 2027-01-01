@@ -31,6 +31,7 @@ final class ImportStatamicSiteCommand extends Command
         {--language= : Capell language id for the first Statamic site}
         {--site-language=* : Map another Statamic site to a Capell language, as handle=language-id}
         {--actor-id= : Capell user id the import runs as (required with --execute, and with --site on a dry run)}
+        {--publish-from-source-status : Put published entries live at once; without it new pages arrive as drafts}
         {--json : Print the report or result as JSON}';
 
     public function __construct()
@@ -133,6 +134,7 @@ final class ImportStatamicSiteCommand extends Command
             $target,
             $this->siteLanguages(),
             $this->actor(),
+            (bool) $this->option('publish-from-source-status'),
         );
 
         $summary = $result->summary;

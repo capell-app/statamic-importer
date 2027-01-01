@@ -7,9 +7,9 @@ use Capell\StatamicImporter\Actions\ReadStatamicSiteAction;
 use Capell\StatamicImporter\Data\StatamicEntryData;
 use Capell\StatamicImporter\Tests\Support\StatamicFixture;
 
-function statamicEntry(string $id, string $site = 'default'): StatamicEntryData
+function statamicEntry(string $id, string $site = 'default', ?string $path = null): StatamicEntryData
 {
-    $source = ReadStatamicSiteAction::run(StatamicFixture::path());
+    $source = ReadStatamicSiteAction::run($path ?? StatamicFixture::path());
 
     foreach ($source->entries as $entry) {
         if ($entry->id === $id && $entry->site === $site) {
@@ -70,6 +70,60 @@ it('renders Markdown and Bard to sanitised HTML without running scripts or Antle
         ->toContain('<strong>Bold </strong>')
         ->not->toContain('javascript:')
         ->not->toContain('image_gallery');
+});
+
+it('gives a translation without a text of its own the text of its original', function (): void {
+    // Bug caught: Statamic shows the original's text there, and the import left the page empty in that language.
+    $folder = StatamicFixture::copy();
+    file_put_contents($folder . '/content/collections/pages/fr/about.md', "---\nid: fr-about-0002\norigin: 7f1a2b3c-about\ntitle: 'À propos'\n---\n");
+
+    expect(statamicEntry('fr-about-0002', 'fr', $folder)->html)->toBe(statamicEntry('7f1a2b3c-about', 'default', $folder)->html)
+        ->toContain('four-person studio');
+
+    file_put_contents($folder . '/content/collections/pages/fr/about.md', "---\nid: fr-about-0002\norigin: 7f1a2b3c-about\ntitle: 'À propos'\ncontent: null\n---\n");
+
+    expect(statamicEntry('fr-about-0002', 'fr', $folder)->html)->toBe('');
+});
+
+it('leads links between entries to the address of the page, in the same language', function (): void {
+    $folder = StatamicFixture::copy();
+    $words = '[Studio](statamic://entry::7f1a2b3c-about#team) and [gone](statamic://entry::no-such-entry)';
+    file_put_contents($folder . '/content/collections/pages/fr/home.md', "---\nid: fr-home-0001\norigin: 5b8c9d2e-home\ntitle: Accueil\n---\n\n" . $words);
+    file_put_contents($folder . '/content/collections/blog/2024-06-01.links.md', "---\nid: b7c8d9e0-links\ntitle: Links\n---\n\n" . $words);
+
+    expect(statamicEntry('fr-home-0001', 'fr', $folder)->html)->toContain('href="/a-propos#team"')
+        ->and(statamicEntry('b7c8d9e0-links', 'default', $folder)->html)->toContain('href="/about#team"')
+        ->toContain('gone')
+        ->not->toContain('capell-statamic-entry')
+        ->and(implode(' ', ReadStatamicSiteAction::run($folder)->risks))->toContain('2024-06-01.links.md links to an entry');
+});
+
+it('keeps the words of tables, of lists that an older Statamic stored and of parts it does not know', function (): void {
+    $folder = StatamicFixture::copy();
+    file_put_contents($folder . '/content/collections/blog/2024-06-02.table.md', "---\nid: c8d9e0f1-table\ntitle: Prices\n---\n\n| Work | Price |\n| --- | --- |\n| Audit | 400 |\n");
+    file_put_contents($folder . '/content/collections/blog/2024-06-03.older.md', <<<'YAML'
+---
+id: d9e0f1a2-older
+title: 'An older text'
+content:
+  - type: bullet_list
+    content:
+      - type: list_item
+        content:
+          - type: paragraph
+            content:
+              - { type: text, text: 'Kept in a list' }
+  - type: callout
+    content:
+      - type: paragraph
+        content:
+          - { type: text, text: 'Kept without its box' }
+---
+YAML);
+
+    expect(statamicEntry('c8d9e0f1-table', 'default', $folder)->html)->toContain('<td>Audit</td>')
+        ->and(statamicEntry('d9e0f1a2-older', 'default', $folder)->html)->toContain('<li><p>Kept in a list</p></li>')
+        ->toContain('Kept without its box');
 });
 
 it('reports what will not come across and the risks to check', function (): void {

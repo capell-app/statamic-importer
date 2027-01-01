@@ -33,6 +33,30 @@ final readonly class StatamicEntryData
         public ?string $metaTitle = null,
     ) {}
 
+    public function withHtml(string $html): self
+    {
+        return new self(
+            collection: $this->collection,
+            site: $this->site,
+            id: $this->id,
+            pageKey: $this->pageKey,
+            parentPageKey: $this->parentPageKey,
+            depth: $this->depth,
+            order: $this->order,
+            title: $this->title,
+            slug: $this->slug,
+            url: $this->url,
+            html: $html,
+            description: $this->description,
+            published: $this->published,
+            date: $this->date,
+            blueprint: $this->blueprint,
+            taxonomies: $this->taxonomies,
+            sourcePath: $this->sourcePath,
+            metaTitle: $this->metaTitle,
+        );
+    }
+
     /** Stable source key for one localisation of an entry. */
     public function localisationKey(): string
     {

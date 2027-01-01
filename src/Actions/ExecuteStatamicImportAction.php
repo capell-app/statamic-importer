@@ -25,6 +25,8 @@ use Capell\MigrationAssistant\Enums\ImportSessionStatus;
 use Capell\MigrationAssistant\Events\ImportFailed;
 use Capell\MigrationAssistant\Exceptions\ImportRefusedException;
 use Capell\MigrationAssistant\Models\ImportSession;
+use Capell\MigrationAssistant\Support\ImportActor;
+use Capell\MigrationAssistant\Support\PublicRecords;
 use Capell\MigrationAssistant\Support\SourceKeyImporter;
 use Capell\StatamicImporter\Data\StatamicEntryData;
 use Capell\StatamicImporter\Data\StatamicImportResultData;
@@ -46,7 +48,7 @@ use Throwable;
  * creates new entries, updates changed ones, skips unchanged ones and leaves pages
  * edited in Capell alone. All writes and the rollback report share one transaction.
  *
- * @method static StatamicImportResultData run(string $path, StatamicSourceIdentity $identity, ExternalPageImportTargetData $requestedTarget, array<string, int> $siteLanguages = [], ?Authenticatable $actor = null)
+ * @method static StatamicImportResultData run(string $path, StatamicSourceIdentity $identity, ExternalPageImportTargetData $requestedTarget, array<string, int> $siteLanguages = [], ?Authenticatable $actor = null, bool $publish = false)
  */
 final class ExecuteStatamicImportAction
 {
@@ -62,6 +64,7 @@ final class ExecuteStatamicImportAction
         ExternalPageImportTargetData $requestedTarget,
         array $siteLanguages = [],
         ?Authenticatable $actor = null,
+        bool $publish = false,
     ): StatamicImportResultData {
         $actor ??= auth()->user();
         // Authorisation is checked here, at action time, against the actor's site access.
@@ -110,9 +113,10 @@ final class ExecuteStatamicImportAction
         $translationsToIndex = [];
 
         try {
-            $summary = DB::transaction(function () use ($session, $identity, $source, $site, $target, $languages, $languageWarnings, $report, &$translationsToIndex): array {
-                return $this->import($session, $identity, $source, $site, $target, $languages, $languageWarnings, $report, $translationsToIndex);
-            });
+            $import = function () use ($session, $identity, $source, $site, $target, $languages, $languageWarnings, $report, &$translationsToIndex, $publish): array {
+                return $this->import($session, $identity, $source, $site, $target, $languages, $languageWarnings, $report, $translationsToIndex, $publish);
+            };
+            $summary = ImportActor::run($actor, static fn (): array => DB::transaction($import), $target->siteId);
         } catch (Throwable $throwable) {
             $failed = ClaimImportSessionForExecutionAction::run($session, ImportSessionStatus::Failed, [ImportSessionStatus::Running], $throwable->getMessage());
 
@@ -143,7 +147,7 @@ final class ExecuteStatamicImportAction
      * @param  list<Translation>  $translationsToIndex
      * @return array<string, mixed>
      */
-    private function import(ImportSession $session, StatamicSourceIdentity $identity, StatamicSourceData $source, Site $site, ExternalPageImportTargetData $target, array $languages, array $languageWarnings, array $report, array &$translationsToIndex): array
+    private function import(ImportSession $session, StatamicSourceIdentity $identity, StatamicSourceData $source, Site $site, ExternalPageImportTargetData $target, array $languages, array $languageWarnings, array $report, array &$translationsToIndex, bool $publish): array
     {
         $importer = resolve(SourceKeyImporter::class);
         /** @var array<string, array<string, int>> $counts */
@@ -153,6 +157,12 @@ final class ExecuteStatamicImportAction
 
         if (DescribeImportDestinationAction::keepsImportsApart()) {
             $warnings[] = (string) __('capell-statamic-importer::commands.import.waits_for_approval');
+        } elseif ($publish && PublicRecords::importerMayNotPublish(new Page()->forceFill(['site_id' => $target->siteId, 'blueprint_id' => $target->blueprintId]))) {
+            $warnings[] = (string) __('capell-statamic-importer::commands.import.waits_for_publisher');
+        }
+
+        if ($publish && in_array(ReadStatamicSiteAction::SITE_IS_PROTECTED, $source->risks, true)) {
+            $warnings[] = ReadStatamicSiteAction::SITE_IS_PROTECTED;
         }
 
         $actorId = is_int($session->user_id) ? $session->user_id : null;
@@ -168,11 +178,15 @@ final class ExecuteStatamicImportAction
                 ...$target->pageAttributes(),
             ];
 
-            $result = $importer->import($session, 'page', $identity->key($pageKey), $pageRow, Page::class, static function (Page $page) use ($pageRow, $primary): Page {
-                $published = $primary->published;
-                $visibleFrom = $published
-                    ? ($page->exists && ! PublishSentinel::isDraftValue($page->visible_from) ? $page->visible_from : ($primary->date !== null ? CarbonImmutable::parse($primary->date) : now()))
-                    : PublishSentinel::draftValue();
+            $result = $importer->import($session, 'page', $identity->key($pageKey), $pageRow, Page::class, static function (Page $page) use ($pageRow, $primary, $publish): Page {
+                $page->forceFill(['site_id' => $pageRow['site_id'], 'blueprint_id' => $pageRow['blueprint_id']]);
+                // A new page waits for somebody to publish it, unless the command says otherwise. One that is here keeps its state.
+                $visibleFrom = match (true) {
+                    ! $publish => $page->exists ? $page->visible_from : PublishSentinel::draftValue(),
+                    ! $primary->published => PublishSentinel::draftValue(),
+                    PublicRecords::importerMayNotPublish($page) => PublishSentinel::draftValue(),
+                    default => ($page->exists && ! PublishSentinel::isDraftValue($page->visible_from) ? $page->visible_from : ($primary->date !== null ? CarbonImmutable::parse($primary->date) : now())),
+                };
 
                 $page->forceFill([
                     'uuid' => $page->exists ? $page->uuid : (string) Str::uuid(),
@@ -206,6 +220,14 @@ final class ExecuteStatamicImportAction
 
                 if ($languageId === null) {
                     $counts['translations']['skipped']++;
+
+                    continue;
+                }
+
+                // A page is a draft or not in all its languages at once, so visitors would read this one here.
+                if ($primary->published && ! $entry->published) {
+                    $counts['translations']['skipped']++;
+                    $warnings[] = (string) __('capell-statamic-importer::commands.import.language_unpublished', ['entry' => $entry->sourcePath]);
 
                     continue;
                 }
